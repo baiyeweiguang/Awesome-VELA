@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" preserveAspectRatio="none" viewBox="0 0 1440 345" fill="none">
+  <defs>
+    <linearGradient id="ink">
+      <stop stop-color="#a791f9" stop-opacity=".32"/>
+      <stop offset=".45" stop-color="#8cafff" stop-opacity=".1"/>
+      <stop offset=".8" stop-color="#8cafff" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#fbd599" stop-opacity=".4"/>
+    </linearGradient>
+    <path id="curve" stroke="url(#ink)" d="M-10 22C356 444 582 60 966 198Q1214 291 1450 35"/>
+  </defs>
+  <use xlink:href="#curve"/>
+  <use xlink:href="#curve" y="11"/>
+  <use xlink:href="#curve" y="22"/>
+  <use xlink:href="#curve" y="33"/>
+  <use xlink:href="#curve" y="44"/>
+</svg>

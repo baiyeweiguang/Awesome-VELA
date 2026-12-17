@@ -1,0 +1,132 @@
+* { box-sizing: border-box }
+html { position: relative; color-scheme: dark; background: #0a1021 }
+html:lang(en) .zh, html:lang(zh) .en { display: none }
+body {
+  --gold: #ffda96;
+  --rule: #bccdf329;
+  margin: 0 auto;
+  width: min(88%, 1320px);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  font: 16px/1.55 system-ui, sans-serif;
+  color: #faf9f4;
+}
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    url(staff.svg) center bottom 4rem / 100% clamp(72px, 12vh, 155px) no-repeat,
+    radial-gradient(ellipse 60% 65% at 75% 38%, #233962 0%, transparent 90%),
+    radial-gradient(ellipse 47% 50% at 0 58%, #231f3c, transparent);
+}
+a { color: inherit; text-decoration: none }
+a:hover { color: var(--gold) }
+a:focus-visible { outline: 3px solid #92c8ff; outline-offset: 5px }
+header, footer, h1, nav, .category, figcaption, figcaption a {
+  display: flex;
+  align-items: center;
+}
+header, footer { justify-content: space-between; padding: 1.6rem 0; gap: 1rem }
+header { border-bottom: 1px solid var(--rule) }
+h1 { margin: 0; font-size: 1.36rem; gap: .6rem; letter-spacing: -.04em }
+nav { gap: 1.5rem; font-size: .95rem }
+nav a:first-child::after, footer > a::after {
+  content: "";
+  display: inline-block;
+  width: .7em;
+  height: .7em;
+  margin-left: .45em;
+  background: currentColor;
+  clip-path: polygon(0 90%, 78% 12%, 22% 12%, 22% 0, 100% 0, 100% 78%, 88% 78%, 88% 22%, 10% 100%);
+}
+nav a + a { border-left: 1px solid var(--rule); padding-left: 1.5rem }
+main { flex: 1; display: grid; align-content: center }
+article {
+  display: grid;
+  grid-template-columns: 32% 63%;
+  gap: 5%;
+  align-items: center;
+  margin: clamp(3rem, 9vh, 8rem) 0;
+}
+p, figure, h2 { margin: 0 }
+.category {
+  color: var(--gold);
+  font: 600 .8rem/1.2 ui-monospace, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.category span::before {
+  content: "";
+  display: inline-block;
+  width: 2.8rem;
+  height: 1px;
+  background: currentColor;
+  margin: 0 .85rem;
+  vertical-align: middle;
+}
+h2 {
+  margin: .3em 0;
+  font: 400 clamp(4.6rem, 7.6vw, 7.4rem)/.94 Georgia, "Times New Roman", serif;
+  letter-spacing: -.032em;
+}
+h2:lang(zh) { font: 600 clamp(3rem, 5.5vw, 5rem)/1.3 "Songti SC", SimSun, "Noto Serif CJK SC", serif; margin: .5em 0 }
+h2 svg { width: .41em; color: var(--gold); vertical-align: top; margin-top: .08em }
+h2 em { color: var(--gold) }
+.description { max-width: 32ch; color: #bfcbe1; font-size: clamp(1rem, 1.3vw, 1.16rem); line-height: 1.65 }
+.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  margin-top: 1.8rem;
+  padding: .88rem 1.8rem;
+  background: var(--gold);
+  color: #13182a;
+  font-weight: 650;
+  border-radius: 3rem;
+}
+.primary svg { width: .9em }
+.primary:hover { color: #070c19; background: #ffeac1 }
+.preview {
+  display: block;
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #dce8ff42, 0 20px 50px #02061650;
+}
+.preview:hover { box-shadow: 0 0 0 2px var(--gold), 0 20px 50px #02061650 }
+.preview img, video { display: block; width: 100%; height: auto }
+audio { width: 100% }
+figcaption { justify-content: space-between; margin-top: 1.25rem; color: #cedbf1; font-size: .94rem }
+figcaption a { gap: .5rem }
+figcaption svg { width: 1.15rem; stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round }
+footer { border-top: 1px solid var(--rule); color: #a9b6cf; font-size: .92rem }
+footer a { color: #edf2ff; white-space: nowrap }
+footer p a { border-bottom: 1px solid #a9b6cf }
+@media (max-width: 900px) {
+  body { width: min(90%, 680px) }
+  article { display: flex; flex-direction: column; align-items: stretch; gap: 1.9rem; margin: 3rem 0 }
+  .info { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; align-items: center }
+  .category, .description { grid-column: 1/-1 }
+  .description { max-width: 52ch }
+  .primary { grid-row: 2; grid-column: 2; margin: 0 }
+  h2 { font-size: clamp(3.5rem, 8.6vw, 4.6rem) }
+  h2:lang(zh) { font-size: 3.1rem }
+  .preview { border-radius: .75rem }
+}
+@media (max-width: 570px) {
+  header, footer { padding: 1.25rem 0; gap: .5rem }
+  h1 { font-size: 1.06rem; gap: .35rem }
+  h1 img { width: 1.7rem; height: auto }
+  nav { gap: .75rem; font-size: .85rem }
+  nav a + a { padding-left: .75rem }
+  article { margin: 2.2rem 0; gap: 1.65rem }
+  .info { display: block }
+  h2 { font-size: 13vw }
+  h2:lang(zh) { font-size: 10vw }
+  .description { font-size: .97rem }
+  .primary { margin-top: 1.3rem; padding: .7rem 1.5rem; font-size: .94rem }
+  figcaption, footer { font-size: .8rem }
+  figcaption { margin-top: 1rem }
+}

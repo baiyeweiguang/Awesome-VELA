@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Awesome VELA</title>
+  <meta name="description" content="A curated gallery of works made with VELA. Play Moonlit Bay and explore its source.">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/gallery.css">
+  <script>
+    const lang = new URLSearchParams(location.search).get('lang')
+    if (lang === 'zh' || (!lang && navigator.language.startsWith('zh'))) {
+      document.documentElement.lang = 'zh-CN'
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <h1><img src="assets/mark.svg" width="38" height="38" alt="">Awesome VELA</h1>
+    <nav>
+      <a href="https://github.com/baiyeweiguang/Awesome-VELA">GitHub</a>
+      <a class="en" href="?lang=zh" lang="zh-CN">中文</a>
+      <a class="zh" href="?lang=en" lang="en">English</a>
+    </nav>
+  </header>
+
+  <main>
+    <article id="moonlit-bay">
+      <div class="info">
+        <p class="category">01 <span class="en">Piano game</span><span class="zh">音乐游戏</span></p>
+        <h2>
+          <span class="en">Moonlit <em>Bay</em></span>
+          <span class="zh">月湾琴旅</span>
+          <svg aria-hidden="true" viewBox="0 0 50 54" fill="currentColor">
+            <path d="M17 12Q19 32 34 33Q19 34 17 54Q15 34 0 33Q15 32 17 12M40 0Q41 11 50 12Q41 13 40 24Q39 13 30 12Q39 11 40 0"/>
+          </svg>
+        </h2>
+        <p class="description en">Follow the falling lights to play a nocturne, or improvise on 13 keys by the lake.</p>
+        <p class="description zh">跟随光点弹奏《星灯小夜曲》，或在月光下用 13 个琴键即兴演奏。</p>
+        <a class="primary" href="works/moonlit-bay/piano.svg">
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M3 2Q3 0 5 1L15 7Q16.5 8 15 9L5 15Q3 16 3 14Z"/></svg>
+          <span class="en">Play now</span><span class="zh">在线试玩</span>
+        </a>
+      </div>
+      <figure>
+        <a class="preview" href="works/moonlit-bay/piano.svg" tabindex="-1">
+          <img src="works/moonlit-bay/preview.webp" width="1440" height="882" alt="Moonlit Bay · 月湾琴旅">
+        </a>
+        <figcaption>
+          <a href="https://github.com/baiyeweiguang/Awesome-VELA/blob/main/works/moonlit-bay/piano.vela">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5 5-4 5 4 5m10-10 4 5-4 5m-3-13L8 18"/></svg>
+            <span class="en">VELA source</span><span class="zh">VELA 源码</span>
+          </a>
+          <a href="works/moonlit-bay/piano.svg" download="piano.svg">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2v11m-4-4 4 4 4-4M3 14v4h14v-4"/></svg>
+            <span class="en">Download SVG</span><span class="zh">下载 SVG</span>
+          </a>
+        </figcaption>
+      </figure>
+    </article>
+  </main>
+
+  <footer>
+    <p class="en">Made with <a href="https://github.com/baiyeweiguang/VELA">VELA</a></p>
+    <p class="zh">用 <a href="https://github.com/baiyeweiguang/VELA">VELA</a> 创作的精选作品</p>
+    <a class="en" href="https://github.com/baiyeweiguang/Awesome-VELA/blob/main/CONTRIBUTING.md">Submit a work</a>
+    <a class="zh" href="https://github.com/baiyeweiguang/Awesome-VELA/blob/main/CONTRIBUTING_CN.md">投稿指南</a>
+  </footer>
+</body>
+</html>
