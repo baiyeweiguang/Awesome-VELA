@@ -1,0 +1,1000 @@
+!vela 0.5;
+import {sine, gain, mix} from "std:audio";
+// 月湾琴旅  ·  A playable piano on a moonlit inlet
+// vela build piano.vela -o piano.svg --strict-refs --strict-svg
+
+!seed 719;
+const rnd=Math.random;
+const fix=x=>Math.round(x*10)/10;
+const place=(x,y,s=1)=>`translate(${fix(x)} ${fix(y)}) scale(${s})`;
+const paint=id=>`url(#${id})`;
+const left=240, width=140, flight=470;
+const letters="ASDFGHJKWETYU", pitches=[60,62,64,65,67,69,71,72,61,63,66,68,70];
+const keys=pitches.map((midi,k)=>{
+  const lane=k<8?k+.5:[1,2,4,5,6][k-8];
+  const name=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][midi%12]+(Math.floor(midi/12)-1);
+  return {k,letter:letters[k],name,midi,x:left+lane*width};
+});
+const lights=["#7eacff","#64dfff","#59f5de","#99eda3","#ffda70","#ffab78","#ff89b7","#d4a1ff"];
+const depths=["#345ada","#068dda","#0ba9a8","#2d9d70","#ee921a","#f8683d","#e54283","#9152e5"];
+
+// 《星灯小夜曲》. Each row is one bar of [white-key index, beats].
+const bars=[
+  [[4,1],[2,1],[0,.5],[1,.5],[5,1]],
+  [[3,1],[7,1],[5,.5],[4,.5],[3,1]],
+  [[2,1],[4,1],[5,1],[7,1]],
+  [[6,1.5],[4,.5],[1,2]],
+  [[2,1],[4,.5],[6,.5],[7,1],[6,1]],
+  [[5,1],[3,1],[0,1],[2,1]],
+  [[1,1],[3,1],[5,.5],[7,.5],[5,1]],
+  [[4,1.5],[1,.5],[4,2]],
+  [[7,.5],[6,.5],[5,1],[2,1],[4,1]],
+  [[3,.5],[4,.5],[5,1],[7,1.5],[5,.5]],
+  [[4,1],[2,.5],[0,.5],[1,.5],[2,.5],[4,1]],
+  [[6,1],[4,.5],[2,.5],[1,2]],
+  [[5,1],[7,.5],[5,.5],[4,1],[3,1]],
+  [[1,.5],[2,.5],[3,1],[5,1],[7,1]],
+  [[6,1],[4,.5],[3,.5],[2,1],[1,1]],
+  [[0,1],[4,1],[7,2]]
+];
+const bpm=92, beat=60/bpm, travel=6*beat;
+let onset=2*beat;
+const notes=bars.flat().map(([k,beats])=>{
+  const at=onset;
+  onset+=beats*beat;
+  return {k,at,hold:.92*beats*beat};
+});
+const duration=onset+1;
+const modes=[
+  ["challenge","节奏挑战","开始挑战","音符底边抵达金线时，轻点琴键或按对应字母。"],
+  ["free","自由弹奏","跟谱练习","自由弹奏，或按空格跟谱练习，不计分。"],
+  ["auto","自动演奏","开始演奏","琴键自动弹奏主旋律，跟着亮起的琴键练习。"]
+];
+const ivory="#fff3cf",gold="#f8d690",cyan="#8ae9fc";
+const lineArt={fill:"none",stroke:"currentColor","stroke-width":2.8,"stroke-linecap":"round","stroke-linejoin":"round"};
+const button={role:"button",tabindex:0,class:"ctl"};
+
+macro shades(list){
+  for(const [offset,color,opacity=1] of list){ stop $offset $color stop-opacity=$opacity; }
+}
+macro fade(name,list,horizontal=false){
+  linearGradient 0 0 $(horizontal?1:0) $(horizontal?0:1) id=$name { shades(list); }
+}
+macro glow(name,color){
+  radialGradient .5 .5 .5 id=$name {
+    shades([[0,color],[.23,color,.61],[.6,color,.14],[1,color,0]]);
+  }
+}
+macro spark(x,y,size,color,alpha=1){
+  use "#spark" transform=$(place(x,y,size)) fill=$color opacity=$alpha;
+}
+macro streak(x,y,length,angle){
+  g transform=$("translate("+x+" "+y+") rotate("+angle+")"){
+    path $("M0 0L"+length+" -3 0 2Z") fill="url(#comet)";
+    ellipse 0 0 16 8 fill="url(#starLight)";
+    circle 0 0 2 fill=#fffee8;
+  }
+}
+
+// Banks of cloud are drawn in thin overlapping cut-paper layers.
+macro cloud(x,y,k,alpha){
+  g transform=$(place(x,y,k)) opacity=$alpha {
+    path "M0 0 Q45 -7 70 -5 Q86 -19 118 -17 Q136 -28 166 -23 Q183 -32 214 -33 C242 -65 288 -69 319 -48 Q361 -53 392 -31 Q452 -29 473 -14 L560 -2 Q442 7 317 4 Q238 15 149 7Z" fill="url(#cloud)";
+    path "M0 0L81 -5 130 -3 182 -4 116 -2 70 2ZM158 8L322 2 396 4 282 7ZM266 20L344 15 419 16 347 20Z" fill=#ffd8da opacity=.65;
+    path "M128 -17Q151 -28 169 -22L144 -21ZM214 -33Q251 -74 315 -49Q258 -65 223 -33Z" fill=#ffe2c3 opacity=.49;
+  }
+}
+
+// Small breaks in each silhouette keep the distant tree line irregular.
+function ridge(points,rough){
+  const top=points.slice(1).flatMap(([x1,y1],i)=>{
+    const [x0,y0]=points[i], n=Math.ceil((x1-x0)/8);
+    return Array.from({length:n},(_,j)=>{
+      const t=j/n;
+      return [fix(x0+(x1-x0)*t),fix(y0+(y1-y0)*t+rnd()*rough)];
+    });
+  });
+  return [...top,points.at(-1),[points.at(-1)[0],545],[points[0][0],545]];
+}
+function pineCut(){
+  const side=d=>Array.from({length:12},(_,j)=>{
+    const y=-93+j*7,x=d*(j*1.27+2);
+    return [[fix(x*(.9+rnd()*.32)),fix(y+rnd()*3)],[fix(x*.7),y+1],
+            [fix(x*.8),y+3],[fix(x*.46),y+2]];
+  }).flat();
+  return [[0,-100],...side(1),[1.4,0],[-1.4,0],...side(-1).reverse()];
+}
+macro pine(x,y,h,c){
+  use $("#pine"+Math.floor(3*rnd())) transform=$(place(x,y,Math.round(h)/100)) fill=$c;
+}
+macro grove(x,y,n,step,size,c){
+  for(let j=0;j<n;j++){
+    pine(x+step*(j+rnd()*.85),y,size*(.2+rnd()*.88),c);
+  }
+}
+macro cottage(x,y){
+  g transform=$(place(x,y,.98)){
+    path "M-80 1V-35L-51 -72H28L63 -42V1Z" fill=#16213e;
+    path "M-6 -38L27 -83 62 -37V1H-6Z" fill=#3a3150;
+    path "M-64 -53V-91H-49V-61Z" fill=#22213f;
+    path "M-66 -90H-47" stroke=#7f6f8b stroke-width=5;
+    path "M-95 -36L-55 -83H27L-4 -35Z" fill=#354169;
+    path "M-51 -79H22L-10 -43H-83Z" fill=#1c3158;
+    for(let i=0;i<5;i++){
+      path $("M"+(-56-i*5)+" "+(-75+i*6)+"h67") stroke=#8587ab stroke-opacity=.23;
+    }
+    path "M-95 -36L-7 -36 27 -83 70 -34" fill=none stroke=#0d1936 stroke-width=8 stroke-linejoin=round;
+    path "M-95 -41L-55 -87H28L71 -38" fill=none stroke=#bd9ea3 stroke-width=3;
+    path "M-8 -39L27 -87 70 -38" fill=none stroke=#f9c59b stroke-width=2;
+    path "M-3 -32H59M28 -73V1M1 -48H54" stroke=#151d36 stroke-width=4;
+    path "M-1 -27H58M-1 -20H58M-1 -13H58M-1 -6H58" stroke=#b06b61 stroke-opacity=.25;
+    for(const [wx,wy] of [[-65,-20],[-40,-20],[-15,-20],[13,-16],[43,-16],[28,-48]]){
+      circle $wx $wy 35 fill="url(#fire)";
+      rect $(wx-7) $(wy-8) 14 16 fill="url(#lamp)" stroke=#8a4d39 stroke-width=1.4;
+      path $("M"+wx+" "+(wy-8)+"v16m-7 -9h14") stroke=#7a4339 stroke-width=1.6;
+    }
+    path "M-95 -2H70M-20 -12H72M-16 -16V1M2 -16V1M24 -16V1M54 -16V1M69 -16V1" stroke=#0e1633 stroke-width=4;
+    path "M-18 -15H73" stroke=#d29367 stroke-width=1.6;
+    path "M-58 -94C-81 -124 -2 -126 -47 -158C-15 -121 -103 -119 -58 -94Z" fill=#ffe5cc opacity=.36;
+  }
+}
+macro reeds(x,y,s){
+  g transform=$(place(x,y,s)){
+    for(let i=0;i<26;i++){
+      const h=30+130*rnd(),lean=fix(rnd()*105-65),dx=fix(170*rnd());
+      path $("M"+dx+" 0q"+fix(lean*.13)+" "+fix(-h*.6)+" "+lean+" "+fix(-h)+"q"+fix(-lean*.83)+" "+fix(h*.55)+" "+fix(-lean+9)+" "+fix(h)+"Z") fill=$(i%4?"#07152f":"#18274a");
+      if(i%6===0){
+        g transform=$(place(dx+lean,-h,1)){
+          circle 0 0 12 fill="url(#fire)";
+          path "M0 0Q-11 -5 -6 -12Q1 -9 0 0Q0 -9 7 -11Q9 -4 0 0" fill=#fcd58b;
+        }
+      }
+    }
+  }
+}
+
+macro terrain(){
+  rect -2000 -2300 5600 3300 fill=#050f26;
+  rect -2000 -130 5600 695 id=skyBand fill="url(#dusk)";
+  ellipse 461 240 986 450 fill="url(#north)" opacity=.56;
+  ellipse 1386 350 770 423 fill="url(#east)" opacity=.75;
+  g id=stars {
+    for(let i=0;i<412;i++){
+      const x=fix(rnd()*2200-300),y=fix(-20+rnd()*360);
+      const r=fix(.4+1.5*rnd()*rnd()),a=fix(.23+.7*rnd());
+      if(i%17===0){
+        circle $x $y $(12*r) fill="url(#starLight)" opacity=.5;
+        spark(x,y,fix(3+r*2.4),i%2?ivory:cyan,a);
+      }else{
+        circle $x $y $r fill=$(i%4?"#e4efff":"#fff1bc") opacity=$a;
+      }
+    }
+  }
+  g id=highStars {
+    for(let i=1;i<=5;i++){
+      use "#stars" transform=$(place(i%2?-211:156,-368*i)) opacity=.86;
+    }
+    streak(136,-305,244,-23);
+    streak(970,-184,205,-25);
+  }
+  for(const data of [[124,225,193,-26],[1060,237,240,-27],[314,232,80,-26],[825,343,150,-28]]){
+    streak(...data);
+  }
+  for(const data of [[-356,293,1.16,.68],[43,314,.68,.56],[1120,311,1,.49],[1540,266,1.18,.74]]){
+    cloud(...data);
+  }
+  g id=moon transform="translate(1449 236)" {
+    circle 0 0 266 fill="url(#moonlight)";
+    circle 0 0 107 fill=#fff3bd opacity=.055;
+    circle 0 0 92 fill=none stroke=#fff2bb stroke-opacity=.28;
+    circle 0 0 76 fill=#ffedc3 opacity=.14;
+    circle 0 0 70 fill="url(#opal)" stroke=#fffde4 stroke-width=2;
+    path "M-62 -14Q-47 -56 -12 -59L-27 -45Q-19 -32 -34 -30T-50 -14L-61 1ZM24 -50Q48 -40 52 -21Q40 -28 27 -23L19 -36ZM-44 27Q-33 12 -21 27T-11 40L9 45Q14 60 -4 57Q-25 55 -44 27" fill=#eabb87 opacity=.17;
+    for(let i=0;i<20;i++){
+      const r=57*Math.sqrt(rnd()),a=rnd()*6.28;
+      circle $(fix(r*Math.cos(a))) $(fix(r*Math.sin(a))) $(fix(1+rnd()*5)) fill=#edbc8c opacity=.15;
+    }
+    spark(90,-20,8,ivory);
+    spark(-82,43,5,ivory);
+  }
+  for(const data of [[1408,284,.86,.88],[1084,303,.72,.74],[-80,359,.93,.57]]){ cloud(...data); }
+  for(const [x,y,s] of [[231,295,.61],[267,267,.4],[284,282,.3],[1354,318,.52],[1387,330,.36]]){
+    path "M-22 -7Q-8 -8 0 -1Q6 -9 17 -8Q9 -6 1 3L-2 2Q-9 -4 -22 -7Z" transform=$(place(x,y,s)) fill=#303568;
+  }
+  polygon $(ridge([[-400,273],[-80,273],[24,333],[89,345],[153,382],[229,394],[375,355],[560,421],[750,385],[966,425],[1143,374],[1312,423],[1416,381],[1462,372],[1570,315],[1738,345],[2000,252]],5)) fill="url(#far)";
+  polygon $(ridge([[-400,271],[-58,344],[36,384],[112,394],[212,431],[290,412],[501,473],[758,427],[889,469],[1101,442],[1266,386],[1445,435],[1512,425],[1663,345],[2000,331]],9)) fill="url(#ridge)";
+  ellipse 1130 475 703 80 fill="url(#east)" opacity=.4;
+  polygon $(ridge([[-400,285],[-80,358],[116,442],[315,459],[516,490],[1134,472],[1361,464],[1508,443],[1660,402],[2090,332]],6)) fill=#334473;
+  grove(1250,477,60,7,37,"#334473");
+  grove(-80,477,84,7,47,"#334473");
+
+  // Lake and broken columns of moonlight
+  g id=water {
+    rect -2000 476 5600 504 fill="url(#lake)";
+    ellipse 1452 481 325 45 fill="url(#haze)" opacity=.7;
+    ellipse 1450 579 120 252 fill="url(#haze)" opacity=.35;
+    for(let i=0;i<375;i++){
+      const x=fix(rnd()*2130-260),v=rnd(),y=fix(477+v*v*345);
+      const w=fix(2+rnd()*(12+v*60));
+      path $("M"+x+" "+y+"l"+w+" "+fix(.6-rnd())+"h"+fix(-w*.43)+"Z") fill=none stroke=$(i%3?"#eab3dc":"#75c4f2") stroke-width=$(fix(.5+1.2*v)) stroke-linecap=round opacity=$(fix(rnd()*.32));
+    }
+    for(let i=0;i<142;i++){
+      const v=rnd(),y=fix(477+v*v*288),x=fix(1450+(rnd()+rnd()-1)*(.45+v)*112);
+      const w=fix((.17+rnd())*(8+v*45));
+      path $("M"+x+" "+y+"l"+w+" -.6 "+fix(-w*.58)+" "+fix(1+v*2)+"z") fill=$(i%3?"#ffebca":"#fffff0") opacity=$(fix(.23+rnd()*.67));
+    }
+    for(const [x,y] of [[1452,511],[1423,548],[1481,587],[1399,634],[1448,678]]){
+      spark(x,y,6,ivory);
+    }
+  }
+  // Rocky promontories and the last house with its lights on.
+  g fill=#192954 {
+    path "M1510 496L1567 467 1670 428 2020 389V521Z";
+    grove(1549,491,34,8,86,"#192954");
+    path "M-400 371L48 430 166 495 298 519H-400Z";
+    grove(-230,502,41,8,158,"#192954");
+  }
+  g id=lodge {
+    path "M-400 415L-100 412 0 471 90 498 138 503 200 506 240 529 320 555 185 565 -400 582Z" fill=#101e42;
+    grove(-244,511,37,9,168,"#112443");
+    for(const [x,y,h] of [[-49,507,312],[0,509,253],[46,489,144],[26,497,199],[88,504,135],[224,523,127],[198,510,89],[247,529,149],[291,544,82]]){
+      pine(x,y,h,"#102140");
+    }
+    cottage(136,513);
+    pine(214,532,103,"#0a1833");
+    pine(61,530,124,"#0a1833");
+    path "M-250 491L-2 507 47 521 75 513 112 529 147 525 181 519 194 532 214 530 230 537 251 538 276 555 124 557 -80 589 -250 591Z" fill=#0a1937;
+    path "M45 536L93 539 71 545 170 541 211 550 -70 566Z" fill=#1a2d55;
+    path "M26 557L240 556M95 567L201 565M-32 575L86 572" stroke=#ffce98 opacity=.42 stroke-width=1.4;
+    for(let j=0;j<76;j++){
+      const x=fix(144+(rnd()+rnd()-1)*92),y=fix(557+rnd()*rnd()*120);
+      rect $x $y $(fix(3+16*rnd())) $(fix(.6+1.7*rnd())) rx=1 fill=#ffb06c opacity=$(fix(.22+.48*rnd()));
+    }
+  }
+  path "M1497 590L1535 576L1603 551 1728 511 2200 501V604Z" fill=#132647;
+  grove(1553,575,38,10,147,"#142747");
+  grove(1591,574,38,11,220,"#101d39");
+  // Foreground, where fireflies gather above the grass.
+  g id=foreground {
+    path "M-2000 573L-200 521L8 624 53 645 70 668 108 679 126 718 180 730 222 776 290 810H1334L1394 785 1426 735 1472 718 1509 666 1574 638 1654 514 2350 469 3600 548V1140H-2000Z" fill="url(#bank)";
+    for(const [x,y,h] of [[-88,733,497],[-4,701,315],[32,717,225],[72,741,116],[1580,720,350],[1653,701,488],[1536,720,206],[1505,731,113],[1480,738,75],[1608,689,216],[1717,675,383]]){
+      pine(x,y,h,"#08162e");
+    }
+    reeds(21,796,1.12);
+    reeds(1410,810,1.07);
+    path "M-1570 645L-130 652 40 744 158 766 220 811 1126 843 1412 791 1564 728 1735 602 3150 629V1870H-1570Z" fill="url(#earth)";
+    for(let j=0;j<86;j++){
+      const x=fix(j%2?rnd()*374-112:1330+rnd()*363),y=fix(558+rnd()*288);
+      const r=fix(.55+1.86*rnd());
+      g opacity=$(fix(.38+.62*rnd())){
+        circle $x $y $(r*8) fill="url(#fire)";
+        circle $x $y $r fill=#ffefb3;
+      }
+    }
+  }
+}
+
+// Each lane has a distinct glass colour. Both the head and its faint
+// wake point at the exact centre of the key. Only the lower edge is timed.
+macro noteDef(i){
+  const c=lights[i],d=depths[i];
+  fade("glass"+i,[[0,d,.05],[.46,d,.52],[.8,c,.83],[1,c]]);
+  fade("rim"+i,[[0,c,0],[.38,c,.53],[.87,c],[1,"#fffde1"]]);
+  fade("on"+i,[[0,c,.28],[.63,c,.86],[1,c,.96]]);
+  fade("shine"+i,[[0,c,0],[.82,c,.19],[1,c,.56]]);
+  glow("aura"+i,c);
+  g id=$("gem"+i) {
+    ellipse 0 -22 76 68 fill=$(paint("aura"+i)) opacity=.56;
+    path "M-43 -13V-121H43V-13Q43 -2 32 -2H-32Q-43 -2 -43 -13Z" fill=$(paint("glass"+i)) stroke=$(paint("rim"+i)) stroke-width=1.9;
+    path "M-39 -65V-13Q-39 -6 -28 -6H28Q39 -6 39 -13V-65" stroke=$(paint("rim"+i)) stroke-width=1.3 fill=none;
+    path "M-35 -80V-48M-30 -134V-86M36 -87V-55M29 -96V-88" stroke=$c stroke-opacity=.68 stroke-width=1.5;
+    path "M-31 -2H31" stroke=#fffee1 stroke-width=3.2 stroke-linecap=round;
+    path "M-38 -28Q-38 -42 -24 -42H24Q38 -42 38 -28V-15Q38 -7 29 -7H-29Q-38 -7 -38 -15Z" fill=$c opacity=.55;
+    text 0 -15 fill=#091e40 font-size=26 font-weight=700 { !text $(letters[i]); }
+    spark(-24,-72,4,c,.9);
+    spark(23,-92,2.3,c,.9);
+    spark(36,-6,5,"#fffadd");
+  }
+}
+macro keyboard(){
+  rect 215 -8 1170 218 rx=14 fill=#050e23 stroke=#2d4663 stroke-width=2;
+  rect 227 4 1146 191 rx=7 fill=#101f37;
+  for(const {k,letter,name,x} of keys){
+    g id=$("key-"+k) "class"=$(k<8?"key white":"key black") role=button aria-label=$(name+" "+letter)
+      data-k=$k transform=$(place(x,4)){
+      if(k<8){
+        rect -68 0 136 192 rx=10 fill="url(#ivoryEdge)";
+        g "class"=action {
+          rect -68 0 136 182 rx=9 fill="url(#ivory)" stroke=#cedaf3 stroke-width=1.5;
+          rect -67 0 134 181 rx=9 fill=$(paint("on"+k)) "class"=colour;
+          path "M-65 0V172Q-65 178 -59 178H59Q65 178 65 172V0" fill=none stroke=#ffffff stroke-width=2 opacity=.72;
+          path "M-11 113H11" stroke=$(depths[k]) stroke-linecap=round stroke-width=5;
+          text 0 147 "class"=letter { !text $letter; }
+          text 0 170 "class"=pitch { !text $name; }
+        }
+      }else{
+        rect -40 -4 80 124 fill=#384367 rx=10 opacity=.2 pointer-events=none;
+        rect -36 0 72 114 rx=8 fill=#071026;
+        g "class"=action {
+          rect -35 -2 70 110 rx=7 fill="url(#ebonyEdge)";
+          rect -30 0 60 99 rx=6 fill="url(#ebony)" stroke=#324668 stroke-width=1.6;
+          rect -30 0 60 99 rx=6 fill=#5af4ff "class"=colour;
+          path "M-28 91Q-28 96 -22 96H22Q28 96 28 91" fill=none stroke=#6c7c96 opacity=.56;
+          text 0 80 "class"=sharp { !text $letter; }
+        }
+      }
+    }
+  }
+}
+macro targetLine(){
+  g pointer-events=none {
+    rect 238 -19 1124 34 fill="url(#targetGlow)";
+    path "M200 0H1400" stroke=#f4cf84 stroke-opacity=.48 stroke-width=8;
+    path "M200 0H1400" stroke=#fff8cf stroke-width=3.6;
+    for(let i=0;i<8;i++){
+      const x=keys[i].x;
+      ellipse $x 0 39 15 fill="url(#candle)";
+      path "M-10 0L0 -7 10 0 0 7Z" fill=#ffefaf stroke=#fffce3 stroke-width=1.8 transform=$(place(x,0));
+    }
+    for(const s of [1,-1]){
+      g transform=$("translate("+(s===1?207:1393)+" 0) scale("+s+" 1)"){
+        path "M-30 0L-4 -7 19 0 -4 7Z" fill=$gold stroke=#fff9d1 stroke-width=2;
+        path "M-26 -12L-11 0 -26 12" fill=none stroke=$gold stroke-width=3;
+        spark(18,0,13,ivory);
+      }
+    }
+  }
+}
+macro logo(){
+  g transform="translate(47 44)" fill=$gold {
+    path "M15 -41A42 42 0 1 0 40 21C22 39 -14 25 -19 2Q-25 -25 15 -41Z" fill="url(#honey)";
+    path "M-5 7L1 -23 27 -31 21 1Q19 8 11 9C-3 9 7 -6 17 -4L20 -20 5 -15 0 11Q-1 18 -9 19C-24 19 -16 4 -5 7Z" fill=#ffe7ae;
+    spark(45,-25,8,ivory);
+    spark(31,-42,4,ivory);
+    path "M-44 44Q-15 40 7 43T50 41Q33 48 9 46T-44 44" opacity=.73;
+  }
+  text 110 55 text-anchor=start font-size=50 font-weight=700 letter-spacing=5 font-family="Noto Serif CJK SC, Songti SC, SimSun, serif" fill=#fff1cb {|月湾琴旅|}
+  text 112 88 text-anchor=start font-size=17 font-weight=500 letter-spacing=5.6 fill=$gold {|MOONLIT BAY|}
+}
+
+macro selectModes(){
+  for(const [index,[id,label]] of modes.entries()){
+    g id=$("mode-"+id) ...button "class"="mode ctl" aria-pressed=$(String(index===0))
+      aria-label=$label transform=$(place((index-1)*202,0)) {
+      rect -98 -37 196 74 rx=24 fill=transparent;
+      g "class"=selected {
+        path "M-96 0L-83 -29H83L96 0 83 29H-83Z" fill="url(#selected)";
+        rect -88 28 176 2.4 fill="url(#rule)";
+        spark(0,29,7,ivory);
+      }
+      g transform="translate(-63 0)" ...lineArt {
+        if(id==="challenge"){
+          path "M-13 -6V6M-6 -12V12M1 -7V7M8 -16V16M15 -5V5" stroke-width=3.6;
+        } else if(id==="free"){
+          rect -17 -13 34 26 rx=3;
+          path "M-6 4V13M6 4V13";
+          path "M-6 -13V2M6 -13V2" stroke-width=6;
+        } else {
+          path "M-15 6V0A15 15 0 1 1 15 0V6";
+          for(const x of [-15,7]){ rect $x 0 8 13 rx=3; }
+        }
+      }
+      text 21 9 font-size=26 font-weight=600 letter-spacing=1.4 fill=currentColor { !text $label; }
+    }
+  }
+}
+macro board(){
+  g id=stats {
+    g ...lineArt transform="translate(-266 -11)" stroke=$gold {
+      path "M-10 -10H10V-5Q10 7 0 9Q-10 7 -10 -5ZM0 9V14M-7 15H7M-10 -7H-16Q-16 2 -8 2M10 -7H16Q16 2 8 2";
+    }
+    text -209 -3 "class"=stat {|得分|}
+    text -204 41 "class"=number id=score {|000000|}
+    path "M-107 -24V39" stroke=#8cabc5 opacity=.45;
+    path "M-62 -21L-73 -6H-64L-68 6 -52 -12H-61L-57 -21Z" fill=$gold;
+    text -18 -3 "class"=stat {|连击|}
+    text -36 41 "class"=number id=combo fill=$ivory {|×0|}
+  }
+  g id=altStats display=none {
+    text -8 -3 text-anchor=end "class"=stat id=altTitle {|自由弹奏|}
+    text -8 41 text-anchor=end "class"=number id=altValue {|C4 – C5|}
+  }
+}
+macro transport(){
+  g id=track transform="translate(240 913)" {
+    g transform="translate(17 -18)" fill=$gold {
+      path "M-10 7L-6 -14 15 -19 10 7Q8 13 2 13C-8 13 -4 2 6 2L8 -9 -2 -6 -6 12Q-8 17 -14 17C-25 17 -20 6 -10 7Z";
+    }
+    text 48 -7 font-size=27 font-weight=600 text-anchor=start fill=#fbf7e7 {|星灯小夜曲|}
+    path "M209 -27V-9" stroke=#8297ae stroke-width=2 opacity=.65;
+    text 277 -9 font-size=21 fill=#c3d5ef { !text $(bpm+" BPM"); }
+    text 27 31 id=elapsed "class"=time {|0:00|}
+    const rail={d:"M79 24H250",stroke:"#354b69","stroke-width":5,"stroke-linecap":"round"};
+    path ...rail;
+    path ...rail id=bar stroke=$gold pathLength=1 stroke-dasharray="0 1";
+    circle 79 24 5 id=playhead fill=$ivory;
+    text 300 31 id=total "class"=time { !text $("0:"+String(Math.ceil(duration)).padStart(2,"0")); }
+  }
+  g id=play transform="translate(800 912)" ...button aria-label="开始挑战 · 空格" {
+    ellipse 0 0 198 75 fill="url(#candle)" opacity=.16;
+    for(const side of [1,-1]){
+      g transform=$("scale("+side+" 1)"){
+        path "M126 0H155M129 -6Q138 -2 146 -7M129 6Q138 2 146 7" ...lineArt stroke=$gold opacity=.65;
+        spark(155,0,5,gold);
+      }
+    }
+    rect -124 -39 248 78 rx=39 fill=#452f2b stroke=$gold stroke-width=1.4;
+    rect -119 -34 238 68 rx=34 fill="url(#honey)" stroke=#fff3c4 stroke-width=2;
+    path "M-80 -14L-56 0 -80 14Z" fill=#263149 stroke=#263149 stroke-width=2 stroke-linejoin=round id=playGlyph;
+    path "M-79 -13H-72V13H-79ZM-64 -13H-57V13H-64Z" fill=#263149 id=pauseGlyph display=none;
+    text 22 10 id=playLabel font-size=29 fill=#152744 font-weight=700 letter-spacing=3 {|开始挑战|}
+  }
+  g id=tools transform="translate(983 912)" {
+    for(const [name,label,x] of [["restart","重奏",47],["mute","静音",188],["help","玩法",329]]){
+      g id=$name transform=$(place(x,0)) ...button "class"="ctl tool" aria-label=$label {
+        rect -66 -40 132 80 rx=25 fill=transparent;
+        g transform="translate(-32 0)" ...lineArt {
+          if(name==="restart"){
+            path "M-14 -3A14 14 0 1 1 -12 8M-14 -14V-3H-3";
+          } else if(name==="mute"){
+            path "M-16 -5H-10L-1 -13V13L-10 5H-16Z";
+            path "M6 -7Q13 0 6 7M11 -13Q24 0 11 13" id=soundOn;
+            path "M6 -6L18 6M6 6L18 -6" id=soundOff display=none;
+          } else {
+            circle 0 0 15;
+            path "M-5 -5Q-4 -10 2 -9C9 -8 8 -2 2 1L0 4M0 9V9.1";
+          }
+        }
+        text 19 9 font-size=25 fill=currentColor id=$(name+"Label") { !text $label; }
+      }
+    }
+  }
+}
+
+svg "0 0 1600 980" width="100%" height="100%" lang=zh-CN data-mode=challenge data-state=ready {
+  title {|月湾琴旅 · 星灯小夜曲|}
+  desc {|八个白键对应 A S D F G H J K，黑键对应 W E T Y U。按空格开始挑战，音符落到金线时按下对应琴键。也可以自由弹奏或自动演奏。|}
+  style {|
+    :root { background:#040f25; color-scheme:dark; touch-action:none; user-select:none;
+      -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+      font-family: "Avenir Next", Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+    text { pointer-events:none; }
+    .time { font-size:21px; fill:#c5d9ed; font-variant-numeric:tabular-nums; }
+    .letter { font-weight:700; font-size:33px; fill:#1c2e4b; }
+    .pitch { font-size:16px; font-weight:bold; fill:#55708e; }
+    .sharp { font-size:21px; font-weight:600; fill:#e1ebff; }
+    .key, .ctl { cursor:pointer; outline:none; }
+    .ctl:focus-visible { filter:drop-shadow(0 0 8px #ffdc80); }
+    .key .colour { opacity:0; }
+    .compact .key text { transform:scaleX(var(--key-width)); }
+    .compact .pitch { font-size:18px; }
+    .compact .sharp, .compact .stat, .compact #instruction { font-size:24px; }
+    .compact .time { font-size:23px; }
+    .compact #tools text { font-size:27px; }
+    #lanes rect[id] { transition:opacity .12s ease-out; }
+    @media (prefers-reduced-motion:no-preference) {
+      @keyframes glimmer { from { opacity:1 } to { opacity:.64 } }
+      #stars { animation:glimmer 3s ease-in-out infinite alternate; }
+    }
+    .key.down .action { transform:translateY(6px); }
+    .key.down .colour { opacity:1; }
+    .black.down .sharp { fill:#0e2746; }
+    .stat { fill:#efce93; font-size:22px; font-weight:500; letter-spacing:3px; }
+    .number { font-size:39px; font-weight:bold; font-variant-numeric:tabular-nums; }
+    .mode, .tool { color:#c7d8ef; }
+    .mode .selected { display:none; }
+    .mode[aria-pressed="true"] .selected { display:inline; }
+    .mode[aria-pressed="true"] { color:#ffe3a3; }
+    #play:active, #replay:active { filter:brightness(.91); }
+    @media (hover:hover) {
+      .key:not(.down):hover .colour { opacity:.32; }
+      .mode:hover, .tool:hover { color:#fff5d3; }
+      #play:hover, #replay:hover { filter:brightness(1.1); }
+    }
+  |}
+  defs {
+    path "M0 -1Q.08 -.08 .82 0Q.08 .08 0 1Q-.08 .08 -.82 0Q-.08 -.08 0 -1Z" id=spark;
+    for(let i=0;i<3;i++){
+      polygon $(pineCut()) id=$("pine"+i);
+    }
+    const halos={candle:"#ffe2a2",starLight:"#96ddff",moonlight:"#fff2bc",fire:"#ffa742",
+                 haze:"#ffdbb5",north:"#3386a5",east:"#fa9b9f"};
+    for(const [name,color] of Object.entries(halos)){ glow(name,color); }
+    fade("dusk",[[0,"#020c1d"],[.16,"#061733"],[.38,"#1a3160"],[.59,"#465692"],[.77,"#b686aa"],[.88,"#ffc497"],[1,"#ec9883"]]);
+    fade("cloud",[[0,"#8590c9",.38],[.7,"#ecb6c6",.91],[1,"#ffceac",.08]]);
+    fade("opal",[[0,"#fffdf0"],[.61,"#fff3cb"],[1,"#ffcf9f"]]);
+    fade("far",[[0,"#685e93"],[1,"#c6819b"]]);
+    fade("ridge",[[0,"#363f74"],[.8,"#746799"],[1,"#927193"]]);
+    fade("lake",[[0,"#de92a3"],[.14,"#8d72a1"],[.36,"#48598d"],[.67,"#192e57"],[1,"#08172f"]]);
+    fade("lamp",[[0,"#fff4ab"],[1,"#ff9e32"]]);
+    fade("bank",[[0,"#172447"],[1,"#050d21"]]);
+    fade("footerGlow",[[0,"#040f25",0],[.52,"#040f25",.84],[1,"#040f25"]]);
+    fade("earth",[[0,"#0b1833"],[.23,"#061429"],[.47,"#040f25"],[1,"#040f25"]]);
+    fade("honey",[[0,"#fff4cd"],[.48,"#ffe4a7"],[1,"#e8b76a"]]);
+    fade("ivory",[[0,"#91a2c5"],[.12,"#d4e3f7"],[.66,"#f7faff"],[.93,"#ffffff"],[1,"#dce7f5"]]);
+    fade("ivoryEdge",[[0,"#7385a6"],[.92,"#c6d2e6"],[1,"#7b91af"]]);
+    fade("ebony",[[0,"#07122a"],[.78,"#182a48"],[.95,"#243957"],[1,"#384969"]]);
+    fade("ebonyEdge",[[0,"#1f3455"],[.12,"#0f1832"],[.45,"#101930"],[.88,"#121e38"],[1,"#30426a"]],true);
+    fade("comet",[[0,"#fffee6"],[.4,"#ffdeb9",.52],[1,"#ffc6bc",0]],true);
+    fade("rule",[[0,gold,0],[.5,gold],[1,gold,0]],true);
+    fade("selected",[[0,gold,0],[1,gold,.17]]);
+    fade("targetGlow",[[0,gold,0],[.55,gold,.73],[1,gold,0]]);
+    fade("lane",[[0,"#071432",0],[.4,"#0c1e49",.32],[.77,"#091834",.64],[1,"#061734",.76]]);
+    fade("thread",[[0,cyan,0],[.6,cyan,.23],[1,cyan,.6]]);
+    fade("shade",[[0,"#031126",0],[.21,"#031126"],[1,"#031126"]]);
+    for(let i=0;i<8;i++){ noteDef(i); }
+    mask id=fallMask x="-40" y="-500" width=1200 height=520 maskUnits=userSpaceOnUse mask-type=alpha {
+      rect -40 -470 1200 482 id=maskRect fill="url(#shade)";
+    }
+  }
+  g id=bay { terrain(); }
+  rect -2000 805 5600 222 id=footerShade fill="url(#footerGlow)" pointer-events=none;
+  g fill=#f4f9ff text-anchor=middle {
+    g id=header transform="translate(57 21)" { logo(); }
+    g id=modes transform="translate(800 68)" { selectModes(); }
+    g id=board transform="translate(1525 56)" { board(); }
+    g id=cue transform="translate(800 154)" {
+      for(const side of [1,-1]){
+        rect 198 -1 111 2 transform=$("scale("+side+" 1)") fill="url(#rule)";
+        spark(side*202,0,5,gold);
+      }
+      text 0 8 id=instruction font-size=22 fill=#eff4ff letter-spacing=1 {|音符落到金线时，按下对应琴键|}
+    }
+    g id=lanes transform="translate(240 640)" pointer-events=none {
+      rect 0 $(-flight) $(8*width) $flight fill="url(#lane)";
+      for(let i=0;i<9;i++){
+        rect $(width*i-1) -468 2 468 fill="url(#thread)" opacity=$(i%8?.51:.86);
+      }
+      for(let i=0;i<8;i++){
+        rect $(i*width+1) $(-flight) $(width-2) $flight fill=$(paint("shine"+i)) opacity=0 id=$("light-"+i);
+      }
+    }
+    g id=stream transform="translate(240 640)" pointer-events=none mask="url(#fallMask)" {
+      for(const [j,{k,at}] of notes.entries()){
+        use $("#gem"+k) id=$("note-"+j) transform=$(place(keys[k].x-left,-at*flight/travel))
+          display=$(at<travel?"inline":"none");
+      }
+    }
+    g id=piano transform="translate(0 640)" { keyboard(); }
+    g id=judgment transform="translate(0 640)" { targetLine(); }
+    transport();
+    g id=effects transform="translate(0 640)" pointer-events=none {
+      for(let j=0;j<12;j++){
+        g id=$("burst-"+j) visibility=hidden {
+          g {
+            ellipse 0 -7 79 34 fill="url(#candle)" opacity=.74;
+            for(const star of [[-42,-29,5],[-23,-20,8],[33,-28,6],[45,-14,4]]){ spark(...star,ivory); }
+            path "M-38 -58L-35 -49M-18 -52L-16 -36M9 -36L10 -45M40 -42L45 -56" stroke=$gold stroke-width=2 stroke-linecap=round;
+            text 0 -65 font-size=30 font-weight=700 stroke=#142040 stroke-width=5 paint-order=stroke;
+          }
+        }
+      }
+    }
+    g id=panels transform="translate(800 374)" {
+      for(const id of ["guide","result"]){
+        g id=$id display=none {
+          rect -402 -203 804 406 rx=33 fill=#091936 stroke=$gold stroke-width=2;
+          rect -394 -195 788 390 rx=26 fill=none stroke=#4a5370;
+          for(const x of [-144,144]){ spark(x,-145,10,gold); }
+          if(id==="guide"){
+            text 0 -131 font-size=37 font-weight=700 fill=$ivory {|演奏指南|}
+            for(const [j,[id,title,label,content]] of modes.entries()){
+              const y=-64+61*j;
+              text -327 $y text-anchor=start font-size=24 fill=$gold font-weight=700 { !text $title; }
+              text -194 $y text-anchor=start font-size=24 { !text $content; }
+            }
+            path "M-326 98H326" stroke=#476080;
+            text 0 150 font-size=23 fill=#c9deff {|空格　播放 / 暂停　　 R　重奏　　 M　静音　　 Esc　关闭|}
+          } else {
+            text 0 -131 font-size=37 font-weight=700 fill=$ivory id=resultTitle {|挑战结束|}
+            text 0 -49 font-size=62 fill=$gold font-weight=700 id=resultScore {|0 分|}
+            text 0 9 font-size=27 id=resultDetail;
+            text 0 60 font-size=23 fill=#b8d5f3 id=resultHits;
+            g id=replay ...button aria-label="再来一曲" {
+              rect -115 98 230 66 rx=33 fill="url(#honey)" stroke=#fff0bc stroke-width=2;
+              text 0 141 font-size=28 font-weight=bold letter-spacing=2 fill=#142747 {|再来一曲|}
+            }
+          }
+          g id=$(id==="guide"?"closeGuide":"closeResult") ...button "class"="ctl tool" aria-label="关闭" transform="translate(345 -145)" {
+            circle 0 0 35 fill=transparent;
+            path "M-13 -13L13 13M-13 13L13 -13" ...lineArt;
+          }
+        }
+      }
+    }
+  }
+  // Sample one period per timbre in VELA. The end point belongs to the next period.
+  function cycle(parts,N=256){
+    const wave=mix(...parts.map((a,i)=>gain(sine((i+1)*sampleRate/N),a)));
+    const pcm=Array.from({length:N},(_,n)=>wave(n/sampleRate,n));
+    const peak=Math.max(...pcm.map(x=>Math.abs(x)))||1;
+    return pcm.map(x=>Math.round(x*32767/peak));
+  }
+  const body=cycle([1,.36,.225,.105,.071,.025,.013,.014,.006]);
+  const attack=cycle([.08,.54,.28,.32,.13,.14,.08,.07,.04,.044,.025,.018,.005]);
+  const data={body,attack,keys,notes,travel,duration,left,flight,modes:modes.map(row=>row.slice(0,3))};
+  script { !text $("const pianoData = "+JSON.stringify(data)+";"); }
+  script {|
+    (() => {
+      'use strict';
+      const svg = document.documentElement, $ = id => document.getElementById(id);
+      const {keys, notes, duration, travel, modes, left} = pianoData;
+      function attr(id, key, value) {
+        const node = $(id);
+        if (node.getAttribute(key) !== String(value)) node.setAttribute(key, value);
+      }
+      function set(id, value) {
+        const node = $(id);
+        if (node.textContent !== value) node.textContent = value;
+      }
+      const show = (id, yes) => attr(id, 'display', yes ? 'inline' : 'none');
+      const open = id => $(id).getAttribute('display') !== 'none';
+      const move = (id, x, y, sx = 1, sy = sx) => attr(id, 'transform', `translate(${x} ${y}) scale(${sx} ${sy})`);
+      const clamp = (lo, x, hi) => Math.max(lo, Math.min(x, hi));
+      const windowSize = .205, held = new Map(), voices = new Set();
+      let mode = 'challenge', state = 'ready', muted = false, stats, position = 0;
+      let origin, cursor, timer, frame, flight = pianoData.flight, noteScale = 1, burst = 0;
+      notes.forEach((n, i) => { n.id = 'note-' + i; });
+      const current = () => state === 'running' ? clamp(0, ac.currentTime - origin, duration) : position;
+
+      // The hammer and stereo room use the same seeded low-pass noise generator.
+      let ac, bus, master, body, attack, hammer, seed = 1771;
+      const gain = value => new GainNode(ac, {gain: value});
+      function noiseBuffer(channels, length, delay, filter, envelope) {
+        const buffer = ac.createBuffer(channels, length, ac.sampleRate);
+        for (let c = 0; c < channels; c++) {
+          const data = buffer.getChannelData(c);
+          let tone = 0;
+          for (let i = delay; i < length; i++) {
+            seed = seed * 16807 % 2147483647;
+            tone += filter * (seed / 1073741824 - 1 - tone);
+            data[i] = tone * envelope(i / ac.sampleRate);
+          }
+        }
+        return buffer;
+      }
+      function initAudio() {
+        const Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context) return set('instruction', '当前浏览器不支持 Web Audio');
+        if (!ac) {
+          ac = new Context({latencyHint:'interactive'});
+          bus = gain(1);
+          master = gain(muted ? 0 : .94);
+          const limiter = new DynamicsCompressorNode(ac, {threshold:-14, knee:13, ratio:3, attack:.003, release:.18});
+          bus.connect(limiter).connect(master).connect(ac.destination);
+          [body, attack] = [pianoData.body, pianoData.attack].map(pcm => {
+            const buffer = ac.createBuffer(1, pcm.length, ac.sampleRate);
+            buffer.copyToChannel(Float32Array.from(pcm, x => x / 32767), 0);
+            return buffer;
+          });
+          const rate = ac.sampleRate, room = ac.createConvolver();
+          hammer = noiseBuffer(1, Math.ceil(.036 * rate), 0, .43, t => Math.min(1, t * 1800) * Math.exp(-135 * t));
+          room.buffer = noiseBuffer(2, Math.floor(1.32 * rate), Math.floor(rate * .017), .35, t => Math.exp(-4.4 * t));
+          bus.connect(room).connect(gain(.21)).connect(limiter);
+        }
+        if (ac.state !== 'running') ac.resume().catch(() => {});
+        return true;
+      }
+      // Two slightly detuned strings, a brief bright attack and felt contact.
+      function strike(k, when = ac.currentTime) {
+        const {midi} = keys[k], frequency = 440 * 2 ** ((midi - 69) / 12);
+        const sustain = Math.max(1.3, 3.3 - (midi - 36) * .037);
+        const gate = gain(.98), pan = ac.createStereoPanner?.() || gain(1);
+        if (pan.pan) pan.pan.value = clamp(-.34, (midi - 60) / 65, .32);
+        gate.connect(pan).connect(bus);
+        function string(wave, detune, peak, decay, slope) {
+          const playbackRate = frequency * wave.length / wave.sampleRate;
+          const osc = new AudioBufferSourceNode(ac, {buffer:wave, loop:true, playbackRate, detune});
+          const level = gain(0);
+          level.gain.setValueAtTime(0, when)
+            .linearRampToValueAtTime(peak, when + .004)
+            .exponentialRampToValueAtTime(peak * slope, when + .13 * decay)
+            .exponentialRampToValueAtTime(.0001, when + 1.7 * decay);
+          osc.connect(level).connect(gate);
+          osc.start(when);
+          osc.stop(when + decay * 1.74);
+          return osc;
+        }
+        const felt = new AudioBufferSourceNode(ac, {buffer:hammer});
+        felt.connect(gain(.108)).connect(gate);
+        felt.start(when);
+        const parts = [string(body, -1.6, .167, sustain, .47),
+                       string(body, 2.4, .106, sustain * .98, .5),
+                       string(attack, 5.8, .104, .39, .39), felt];
+        const stop = () => {
+          const t = ac.currentTime;
+          gate.gain.cancelScheduledValues(t).setTargetAtTime(0, t, .012);
+          for (const part of parts) part.stop(t + .045);
+        };
+        voices.add(stop);
+        parts[0].onended = () => {
+          voices.delete(stop);
+          pan.disconnect();
+        };
+        return (at = ac.currentTime) => gate.gain.setTargetAtTime(0, Math.max(when + .08, at), .09);
+      }
+      // Only auto mode schedules sound. Both manual modes wait for real key presses.
+      function schedule() {
+        const now = ac.currentTime;
+        while (cursor < notes.length && notes[cursor].at + origin < now + .15) {
+          const n = notes[cursor++], at = n.at + origin;
+          if (at < now - .065) continue;
+          const release = strike(n.k, Math.max(at, now));
+          release(at + n.hold);
+        }
+      }
+
+      // Each touch and physical key owns a voice, including overlapping presses.
+      function paint(k) {
+        const down = keys[k].until > performance.now() || [...held.values()].some(h => h.k === k);
+        $('key-' + k).classList.toggle('down', down);
+        if (k < 8) $('light-' + k).style.opacity = Number(down);
+      }
+      function sparkle(k, label = '', color = '#ffe7a8') {
+        const pool = $('effects').children, node = pool[burst++ % pool.length];
+        const art = node.firstElementChild;
+        move(node.id, keys[k].x, 0);
+        node.style.visibility = 'visible';
+        art.lastElementChild.textContent = label;
+        art.setAttribute('fill', color);
+        if (!art.animate) return setTimeout(() => { node.style.visibility = 'hidden'; }, 470);
+        for (const effect of art.getAnimations()) effect.cancel();
+        art.animate({transform:['translateY(7px)','translateY(-6px)','translateY(-28px)','translateY(-60px)'],
+          opacity:[0,1,.95,0], offset:[0,.12,.59,1]}, {duration:620, fill:'forwards'});
+      }
+      function light(k, ms = 120) {
+        keys[k].until = performance.now() + ms;
+        paint(k);
+        setTimeout(() => paint(k), ms + 15);
+      }
+      function press(k, source) {
+        if (held.has(source) || open('guide') || open('result') || !initAudio()) return;
+        const time = current();
+        held.set(source, {k, release:strike(k)});
+        light(k);
+        if (mode === 'free') set('altValue', keys[k].name);
+        if (mode !== 'challenge' || state !== 'running') return sparkle(k);
+        const distance = n => Math.abs(n.at - time);
+        const match = notes.filter(n => !n.done && n.k === k && distance(n) <= windowSize)
+                           .sort((a,b) => distance(a) - distance(b))[0];
+        if (match) consume(match, distance(match) <= .092 ? 'perfect' : 'good');
+        else judge(k, 'wrong');
+      }
+      function lift(source) {
+        const h = held.get(source);
+        if (!h) return;
+        h.release();
+        held.delete(source);
+        paint(h.k);
+      }
+      function silence() {
+        clearInterval(timer);
+        cancelAnimationFrame(frame);
+        held.clear();
+        for (const key of keys) key.until = 0;
+        for (const key of keys) paint(key.k);
+        for (const stop of voices) stop();
+      }
+
+      const grades = {perfect:[100,'完美','#ffefac'], good:[65,'准确','#baffee'],
+                      miss:[0,'错过','#ffb6c3'], wrong:[0,'错键','#ffb4b8']};
+      function judge(k, grade) {
+        const [points, label, color] = grades[grade];
+        stats[grade]++;
+        if (points) stats.score += points + Math.min(stats.combo, 20) * 2;
+        stats.combo = points ? stats.combo + 1 : 0;
+        stats.best = Math.max(stats.best, stats.combo);
+        set('score', String(stats.score).padStart(6,'0'));
+        set('combo', '×' + stats.combo);
+        sparkle(k, label, color);
+      }
+      function consume(n, grade, late = 0) {
+        n.done = true;
+        show(n.id, false);
+        if (mode === 'challenge') judge(n.k, grade);
+        if (mode === 'auto') {
+          light(n.k, Math.max(80, (n.hold - late) * 1000));
+          sparkle(n.k, '', '#ffedbb');
+          set('altValue', keys[n.k].name);
+        }
+      }
+      function render(time) {
+        const ratio = time / duration;
+        attr('bar', 'stroke-dasharray', ratio + ' 1');
+        attr('playhead', 'cx', 79 + 171 * ratio);
+        const s = time >= duration ? Math.ceil(duration) : Math.floor(time);
+        set('elapsed', '0:' + String(s).padStart(2,'0'));
+        const hide = state === 'ended' || (mode === 'free' && state === 'ready');
+        for (const n of notes) {
+          if (n.done) continue;
+          const delta = n.at - time;
+          const due = mode === 'challenge' ? delta < -windowSize : delta <= 0;
+          if (state === 'running' && due) consume(n, 'miss', -delta);
+          else if (hide || delta > travel) show(n.id, false);
+          else {
+            show(n.id, true);
+            move(n.id, keys[n.k].x - left, -Math.max(0, delta / travel) * flight, noteScale);
+            attr(n.id, 'opacity', delta < 0 ? .7 : 1);
+          }
+        }
+      }
+      function tick() {
+        position = current();
+        render(position);
+        if (position >= duration) transition('ended');
+        else frame = requestAnimationFrame(tick);
+      }
+      function results() {
+        const {score, best, perfect, good, miss, wrong} = stats;
+        const accuracy = Math.round(100 * (perfect + .7 * good) / (notes.length + wrong));
+        set('resultTitle', accuracy >= 95 ? '星光满湾' : accuracy >= 80 ? '月色悠扬' : '挑战结束');
+        set('resultScore', score + ' 分');
+        set('resultDetail', `准确率 ${accuracy}%　·　最高连击 ${best}`);
+        set('resultHits', `完美 ${perfect}　　准确 ${good}　　错过 ${miss}　　错键 ${wrong}`);
+        show('result', true);
+      }
+      function sync() {
+        svg.dataset.mode = mode;
+        svg.dataset.state = state;
+        const running = state === 'running', scored = mode === 'challenge';
+        const [,title,startLabel] = modes.find(([id]) => id === mode);
+        const label = {ready:startLabel, running:'暂停', paused:'继续', ended:'重新开始'}[state];
+        for (const [id] of modes) attr('mode-' + id, 'aria-pressed', id === mode);
+        set('playLabel', label);
+        attr('play', 'aria-label', label + ' · 空格');
+        attr('playLabel', 'x', label.length === 2 ? 19 : 22);
+        for (const id of ['playGlyph','pauseGlyph']) move(id, label.length === 2 ? 26 : 0, 0);
+        show('playGlyph', !running);
+        show('pauseGlyph', running);
+        show('stats', scored);
+        show('altStats', !scored);
+        set('altTitle', title);
+        const hints = {paused:'已暂停，轻点继续或按空格', ended:'乐曲结束，轻点重奏再来一遍',
+          challenge:'音符落到金线时，按下对应琴键', auto:'跟随亮起的琴键，聆听主旋律',
+          free:running ? '跟着音符弹奏，随心练习不计分' : '直接弹奏，或按空格跟谱练习'};
+        set('instruction', hints[state] || hints[mode]);
+      }
+      function transition(next, reset = false) {
+        if (next === 'running' && !initAudio()) return;
+        position = reset ? 0 : current();
+        if (next !== 'running' || reset) silence();
+        state = next;
+        if (reset) {
+          stats = {score:0, combo:0, best:0, perfect:0, good:0, miss:0, wrong:0};
+          for (const n of notes) n.done = false;
+          for (const e of $('effects').children) e.style.visibility = 'hidden';
+          set('score', '000000');
+          set('combo', '×0');
+          set('altValue', 'C4 – C5');
+          show('result', false);
+        }
+        show('guide', false);
+        sync();
+        if (state === 'running') {
+          origin = ac.currentTime + .017 - position;
+          if (mode === 'auto') {
+            cursor = 0;
+            while (cursor < notes.length && notes[cursor].at < position) cursor++;
+            schedule();
+            timer = setInterval(schedule, 32);
+          }
+          tick();
+        } else render(position);
+        if (state === 'ended' && mode === 'challenge') results();
+      }
+      function mute() {
+        muted = !muted;
+        master?.gain.cancelScheduledValues(ac.currentTime).setTargetAtTime(muted ? 0 : .94, ac.currentTime, .012);
+        show('soundOn', !muted);
+        show('soundOff', muted);
+        set('muteLabel', muted ? '恢复' : '静音');
+        attr('mute', 'aria-label', muted ? '取消静音' : '静音');
+        attr('mute', 'aria-pressed', muted);
+      }
+      function help() {
+        const opening = !open('guide');
+        if (state === 'running') transition('paused');
+        show('result', !opening && mode === 'challenge' && state === 'ended');
+        show('guide', opening);
+      }
+      const play = () => transition(state === 'running' ? 'paused' : 'running', state === 'ended');
+      const restart = () => transition('running', true);
+      const close = () => open('guide') ? help() : show('result', false);
+      const actions = {play, restart, replay:restart, mute, help, closeGuide:close, closeResult:close};
+      for (const [id] of modes) actions['mode-' + id] = () => {
+        if (id === mode) return;
+        mode = id;
+        transition('ready', true);
+      };
+      for (const [id, run] of Object.entries(actions)) {
+        $(id).addEventListener('click', run);
+        $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && !e.repeat) run(); });
+      }
+      const shortcuts = {Space:play, KeyR:restart, KeyM:mute, Escape:() => state === 'running' ? play() : close()};
+      const codeOf = e => e.code || (e.key === ' ' ? 'Space' : 'Key' + e.key.toUpperCase());
+      for (const {k, letter} of keys) shortcuts['Key' + letter] = code => press(k, code);
+      document.addEventListener('keydown', e => {
+        const code = codeOf(e), action = shortcuts[code];
+        if (!action || e.altKey || e.ctrlKey || e.metaKey) return;
+        e.preventDefault();
+        if (!e.repeat) action(code);
+      });
+      document.addEventListener('keyup', e => lift(codeOf(e)));
+      svg.addEventListener('pointerdown', e => {
+        const key = e.target.closest('.key');
+        if (e.button !== 0 || !key) return;
+        e.preventDefault();
+        svg.setPointerCapture(e.pointerId);
+        press(+key.dataset.k, e.pointerId);
+      });
+      svg.addEventListener('pointermove', e => {
+        const id = e.pointerId;
+        if (!svg.hasPointerCapture(id)) return;
+        const key = document.elementFromPoint(e.clientX, e.clientY)?.closest('.key');
+        if (key && held.get(id)?.k === +key.dataset.k) return;
+        lift(id);
+        if (key) press(+key.dataset.k, id);
+      });
+      for (const type of ['pointerup','pointercancel','lostpointercapture'])
+        svg.addEventListener(type, e => lift(e.pointerId));
+      const suspend = () => state === 'running' ? transition('paused') : silence();
+      window.addEventListener('blur', suspend);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
+
+      // Resizing changes the length of each lane, never its travel time.
+      function layout() {
+        const ratio = Math.max(.25, innerWidth / Math.max(1, innerHeight));
+        const phone = ratio < 1.08, tablet = ratio < 1.3;
+        const w = phone ? 1216 : tablet ? 1460 : Math.max(1600, ratio * 836), h = w / ratio;
+        svg.setAttribute('viewBox', [(1600 - w) / 2, 0, w, h].join(' '));
+        const tall = clamp(0, (h - 1120) / 845, 1), size = 1.02 + .46 * tall;
+        const keyScale = phone ? 1.04 + .44 * tall : tablet ? 1.1 : 1;
+        const line = h - (phone ? 318 + 218 * keyScale : tablet ? 364 : 340);
+        const cueY = phone ? 245 + 154 * tall : 154;
+        flight = line - cueY - (phone ? 33 : 16);
+        noteScale = phone ? 1.12 + .2 * tall : 1;
+        const place = (id, wide, narrow) => move(id, ...(phone ? narrow : wide));
+        place('header', [tablet ? 102 : 57, 21, tablet ? .87 : 1], [241, 18 + 34 * tall, size]);
+        place('board', [tablet ? 1467 : 1525, 56, tablet ? .91 : 1], [1349, 53 + 52 * tall, size]);
+        place('modes', [800, 68, tablet ? .97 : 1], [800, 163 + 108 * tall, 1.32 + .42 * tall]);
+        move('cue', 800, cueY, phone ? 1.23 + .52 * tall : 1);
+        place('track', [240, h - 67], [242, h - 224, 1.52]);
+        place('tools', [983, h - 68], [801, h - 224, 1.47]);
+        place('play', [800, h - 68], [800, h - 91, 1.76]);
+
+        // Scale sky and reflections independently to keep the moon round.
+        const bayScale = phone ? .84 : tablet ? .92 : 1;
+        const bayTop = phone ? cueY + Math.max(340, flight * .59) - 400 : clamp(-39, (h - 980) * .47, 153);
+        const extraSky = Math.max(0, bayTop / bayScale - 50);
+        const extraLake = Math.max(0, (line - bayTop) / bayScale - 721);
+        const moonX = phone ? 1276 : tablet ? 1490 : 1449;
+        const moonY = phone ? (cueY + flight * .22 + 49 - bayTop) / bayScale : 236;
+        move('bay', 800 * (1 - bayScale), bayTop, bayScale);
+        move('water', moonX - 1449, -476 * extraLake / 294, 1, 1 + extraLake / 294);
+        move('moon', moonX, moonY, phone ? 1.22 + tall * .45 : tablet ? .91 : 1);
+        move('lodge', phone ? 124 : 0, extraLake * .27);
+        move('foreground', 0, extraLake);
+        svg.classList.toggle('compact', phone);
+        svg.style.setProperty('--key-width', keyScale.toFixed(2));
+        function span(id, y, height) {
+          attr(id, 'y', y);
+          attr(id, 'height', height);
+        }
+        span('skyBand', -130 - extraSky, 695 + extraSky);
+        span('footerShade', line + 145 * keyScale, h - line - 145 * keyScale + 2);
+        span('fallMask', -flight - 3, flight + 16);
+        span('maskRect', -flight, flight + 12);
+        move('lanes', left, line, 1, flight / pianoData.flight);
+        move('stream', left, line);
+        move('piano', 0, line, 1, keyScale);
+        move('judgment', 0, line);
+        move('effects', 0, line);
+        move('panels', 800, line - flight / 2 - 30, Math.min(phone ? 1.36 : 1, (flight + 62) / 418));
+        render(current());
+      }
+      window.addEventListener('resize', layout);
+      transition('ready', true);
+      layout();
+    })();
+  |}
+}
