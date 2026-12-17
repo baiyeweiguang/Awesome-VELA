@@ -7,6 +7,7 @@ A curated collection of works made with [VELA](https://github.com/baiyeweiguang/
 ## Contents
 
 - [Games](#games)
+- [Animation](#animation)
 - [Contributing](#contributing)
 
 ## Games
@@ -18,6 +19,16 @@ Play a 72-note nocturne as colored lights fall toward the keyboard, or improvise
 [![Play Moonlit Bay, a piano game set beside a moonlit lake](works/moonlit-bay/preview.webp)](https://baiyeweiguang.github.io/Awesome-VELA/works/moonlit-bay/piano.svg)
 
 **[Play online](https://baiyeweiguang.github.io/Awesome-VELA/works/moonlit-bay/piano.svg)** · [Source](works/moonlit-bay/piano.vela) · [Download SVG](https://github.com/baiyeweiguang/Awesome-VELA/raw/refs/heads/main/works/moonlit-bay/piano.svg?download=1) · [Controls and build](works/moonlit-bay/README.md)
+
+## Animation
+
+### [Low Tide](works/low-tide/)
+
+A pelican cycles along the coast at sunrise and answers a passing gull with two rings of the bell. One VELA file draws the four shots and synthesizes all five audio tracks.
+
+[![Watch Low Tide, a pelican riding a red bicycle along the coast](works/low-tide/preview.jpg)](https://baiyeweiguang.github.io/Awesome-VELA/?lang=en#low-tide)
+
+**[Watch film](https://baiyeweiguang.github.io/Awesome-VELA/?lang=en#low-tide)** · [Source](works/low-tide/low-tide.vela) · [Download MP4](https://github.com/baiyeweiguang/Awesome-VELA/raw/refs/heads/main/works/low-tide/low-tide.mp4?download=1) · [Build notes](works/low-tide/README.md)
 
 ## Contributing
 
