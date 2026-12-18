@@ -3,7 +3,7 @@
 // VELA 0.6  •  12 seconds  •  1920 × 1080  •  48 kHz stereo
 // Picture + sound: vela build low-tide.vela --max-steps 500M
 // Picture only:    vela build low-tide.vela -o low-tide.svg
-// Browser player:  vela export low-tide.vela --max-steps 500M -o low-tide.html
+// Browser player:  vela export low-tide.vela --max-steps 500M --duration 12 -o low-tide.html
 import {sine,triangle,saw,white,pink,envelope,gain,mix as blend,pan,lowpass,highpass,bandpass,reverb,fade} from "std:audio";
 
 // Low tide · A coastal ride in four shots
