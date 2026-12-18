@@ -30,6 +30,14 @@ A pelican cycles along the coast at sunrise and answers a passing gull with two 
 
 **[Watch film](https://baiyeweiguang.github.io/Awesome-VELA/?lang=en#low-tide)** · [Source](works/low-tide/low-tide.vela) · [Download MP4](https://github.com/baiyeweiguang/Awesome-VELA/raw/refs/heads/main/works/low-tide/low-tide.mp4?download=1) · [Build notes](works/low-tide/README.md)
 
+### [Planetary Reducer](works/planetary-reducer/README.md)
+
+Watch eight groups of parts slide apart and reassemble. The end view shows how three planets mesh with the sun and the fixed ring gear.
+
+[![Planetary Reducer](works/planetary-reducer/preview.png)](https://baiyeweiguang.github.io/Awesome-VELA/works/planetary-reducer/reducer.svg)
+
+**[Watch animation](https://baiyeweiguang.github.io/Awesome-VELA/works/planetary-reducer/reducer.svg)** · [Source](works/planetary-reducer/reducer.vela) · [Download SVG](https://github.com/baiyeweiguang/Awesome-VELA/raw/refs/heads/main/works/planetary-reducer/reducer.svg?download=1) · [Build notes](works/planetary-reducer/README.md)
+
 ## Contributing
 
 Have a game, illustration, animation, music track or video to share? See the [submission guide](CONTRIBUTING.md).

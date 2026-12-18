@@ -30,6 +30,14 @@
 
 **[观看短片](https://baiyeweiguang.github.io/Awesome-VELA/?lang=zh#low-tide)** · [源码](works/low-tide/low-tide.vela) · [下载 MP4](https://github.com/baiyeweiguang/Awesome-VELA/raw/refs/heads/main/works/low-tide/low-tide.mp4?download=1) · [构建说明](works/low-tide/README_CN.md)
 
+### [单级行星减速器](works/planetary-reducer/README_CN.md)
+
+沿轴向展开八组零件，观察太阳轮、三颗行星轮与固定内齿圈的啮合关系，再看它们装回原位。
+
+[![单级行星减速器](works/planetary-reducer/preview.png)](https://baiyeweiguang.github.io/Awesome-VELA/works/planetary-reducer/reducer.svg)
+
+**[观看动画](https://baiyeweiguang.github.io/Awesome-VELA/works/planetary-reducer/reducer.svg)** · [源码](works/planetary-reducer/reducer.vela) · [下载 SVG](https://github.com/baiyeweiguang/Awesome-VELA/raw/refs/heads/main/works/planetary-reducer/reducer.svg?download=1) · [构建说明](works/planetary-reducer/README_CN.md)
+
 ## 参与贡献
 
 欢迎分享游戏、插画、动画、音乐和视频。请参阅[投稿指南](CONTRIBUTING_CN.md)。
